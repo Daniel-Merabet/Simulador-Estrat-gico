@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InnovaCorp 5.3 - Ranking & Strategy</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #00f2ff; --bg: #0b1117; --card-bg: #161b22; --text: #e6edf3; --danger: #ff4d4d; --success: #4ade80; --warning: #fbbf24; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .game-container { background: var(--card-bg); padding: 25px; border-radius: 12px; border: 1px solid #30363d; width: 100%; max-width: 1200px; display: grid; grid-template-columns: 1fr 380px; gap: 20px; min-height: 700px; position: relative; }
+        
+        .setup-screen, .final-screen { grid-column: span 2; text-align: center; padding: 40px 20px; z-index: 10; }
+        .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; max-width: 800px; margin: 20px auto; }
+        .mode-card { background: #0d1117; border: 1px solid #30363d; padding: 20px; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .mode-card:hover { border-color: var(--primary); transform: translateY(-5px); background: #1c2128; }
+
+        .main-panel { display: flex; flex-direction: column; gap: 15px; }
+        .chart-container { background: #0d1117; border-radius: 8px; padding: 15px; border: 1px solid #30363d; height: 350px; }
+        
+        .intel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .intel-card { background: #0d1117; border: 1px solid #30363d; border-top: 3px solid var(--primary); padding: 15px; border-radius: 6px; font-size: 13px; line-height: 1.4; }
+        .intel-title { font-weight: bold; font-size: 11px; color: var(--primary); text-transform: uppercase; margin-bottom: 8px; display: block; }
+
+        .side-panel { display: flex; flex-direction: column; gap: 10px; }
+        .stat-card { padding: 10px 15px; border-radius: 8px; background: #0d1117; border-left: 4px solid #30363d; display: flex; justify-content: space-between; align-items: center; }
+        .stat-card.fin { border-color: var(--success); }
+        .stat-card.cli { border-color: #60a5fa; }
+        .stat-card.pro { border-color: var(--warning); }
+        .stat-card.apr { border-color: #a78bfa; }
+        .stat-card.caixa { border-color: #ffffff; background: #21262d; }
+        
+        .stat-info .label { font-size: 9px; text-transform: uppercase; color: #8b949e; letter-spacing: 0.8px; }
+        .stat-info .value { display: block; font-size: 17px; font-weight: bold; }
+
+        .controls { display: grid; gap: 8px; margin-top: 5px; }
+        button { padding: 14px; border: none; border-radius: 8px; background: #21262d; color: white; cursor: pointer; font-size: 13px; border: 1px solid #363b42; text-align: left; transition: 0.2s; }
+        button:hover:not(:disabled) { background: #30363d; border-color: var(--primary); }
+
+        .year-badge { background: var(--primary); color: #000; padding: 4px 15px; border-radius: 20px; font-weight: bold; }
+        #final-screen { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 85%; background: rgba(13, 17, 23, 0.98); border: 2px solid var(--primary); border-radius: 20px; box-shadow: 0 0 50px rgba(0,0,0,1); display: none; flex-direction: column; align-items: center; justify-content: center; overflow-y: auto; max-height: 90vh; }
+
+        /* Estilo do Ranking */
+        .ranking-table { width: 100%; max-width: 500px; margin: 20px 0; border-collapse: collapse; text-align: left; }
+        .ranking-table th { color: var(--primary); border-bottom: 1px solid #30363d; padding: 10px; font-size: 12px; }
+        .ranking-table td { padding: 10px; border-bottom: 1px solid #21262d; font-size: 14px; }
+        .highlight-row { background: rgba(0, 242, 255, 0.1); color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div id="setup" class="setup-screen">
+        <h1 style="color: var(--primary); font-size: 36px; margin-bottom: 10px;">InnovaCorp 5.3</h1>
+        <p style="color: #8b949e;">Balanced Scorecard: O Legado dos Heróis da Gestão</p>
+        <div class="mode-grid">
+            <div class="mode-card" onclick="iniciar('startup')">
+                <h3 style="color: #a78bfa;">🚀 Startup</h3>
+                <p style="font-size: 12px;">Agilidade e inovação. Score bônus por eficiência.</p>
+            </div>
+            <div class="mode-card" onclick="iniciar('corp')">
+                <h3 style="color: #fbbf24;">🏢 Enterprise</h3>
+                <p style="font-size: 12px;">Estabilidade e escala. Score bônus por faturamento.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-ui" class="main-panel" style="display: none;">
+        <div class="chart-container"><canvas id="liveChart"></canvas></div>
+        <div class="intel-grid">
+            <div class="intel-card"><span class="intel-title">📢 Consumidor</span><span id="txt-consumidor">...</span></div>
+            <div class="intel-card" style="border-top-color: var(--danger);"><span class="intel-title">🕵️ Concorrência</span><span id="txt-concorrente">...</span></div>
+        </div>
+        <div id="narrativa-feedback" style="font-size: 13px; color: #8b949e; font-style: italic; border-top: 1px solid #30363d; padding-top: 10px;">Aguardando ordens...</div>
+    </div>
+
+    <div id="side-ui" class="side-panel" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+            <span style="font-weight: bold; font-size: 11px; color: #8b949e;">CICLO DECENAL</span>
+            <span class="year-badge" id="ano-badge">2026</span>
+        </div>
+        <div class="stat-card fin"><div class="stat-info"><span class="label">Faturamento</span><span id="v-fin" class="value">R$ 0M</span></div></div>
+        <div class="stat-card cli"><div class="stat-info"><span class="label">Mkt Share</span><span id="v-cli" class="value">0%</span></div></div>
+        <div class="stat-card pro"><div class="stat-info"><span class="label">Margem EBITDA</span><span id="v-pro" class="value">0%</span></div></div>
+        <div class="stat-card apr"><div class="stat-info"><span class="label">eNPS</span><span id="v-apr" class="value">0</span></div></div>
+        <div class="stat-card caixa"><div class="stat-info"><span class="label">Tesouraria</span><span id="v-caixa" class="value" style="color: var(--success);">R$ 0M</span></div></div>
+        <div class="controls">
+            <button onclick="decisao('talento')">🧠 People & Culture<small>Gasto: R$ 500M</small></button>
+            <button onclick="decisao('mercado')">🌍 Market Expansion<small>Gasto: R$ 800M</small></button>
+            <button onclick="decisao('operacao')">⚡ Lean Operations<small>Gasto: R$ 400M</small></button>
+        </div>
+    </div>
+
+    <div id="final-screen" class="final-screen">
+        <h2 id="final-msg" style="margin-top: 20px;"></h2>
+        <p id="final-score" style="font-size: 24px; color: var(--primary); font-weight: bold;"></p>
+        
+        <table class="ranking-table">
+            <thead>
+                <tr><th>POSIÇÃO</th><th>PERFIL</th><th>SCORE</th></tr>
+            </thead>
+            <tbody id="ranking-body">
+                <tr><td>1º</td><td>Lenda Estratégica</td><td>4.500</td></tr>
+                <tr><td>2º</td><td>CEO Visionário</td><td>3.800</td></tr>
+                <tr><td>3º</td><td>Gestor Sênior</td><td>3.000</td></tr>
+                <tr><td>4º</td><td>Analista de Mercado</td><td>2.200</td></tr>
+            </tbody>
+        </table>
+
+        <div id="final-sub" style="color: #8b949e; margin-bottom: 20px; font-size: 14px; max-width: 600px;"></div>
+        <button onclick="location.reload()" style="background: var(--primary); color: #000; font-weight: bold; padding: 12px 50px; cursor: pointer; border: none; border-radius: 8px; margin-bottom: 20px;">TENTAR NOVAMENTE</button>
+    </div>
+</div>
+
+<script>
+    let dados = { fin: 0, cli: 0, pro: 0, apr: 0, caixa: 0, turno: 0 };
+    let historico = { fin: [], cli: [], pro: [], apr: [] };
+    let chart;
+    let anosMargemNegativa = 0;
+    const anoInicial = 2026;
+
+    const reportConsumidor = ["Os clientes buscam QUALIDADE extrema agora.", "Foco em PREÇO baixo: o mercado está em crise.", "O público exige INOVAÇÃO tecnológica disruptiva.", "ÉTICA e clima organizacional viraram fator de compra."];
+    const reportConcorrente = ["Rivais estão fazendo GUERRA DE PREÇOS.", "Líder de mercado falhou: hora de captar SHARE!", "A concorrência está ROUBANDO seus talentos.", "Mercado ESTAGNADO: crescer requer agressividade."];
+
+    function iniciar(modo) {
+        const cenarios = { startup: { fin: 25, cli: 4, pro: -10, apr: 85, caixa: 4200 }, corp: { fin: 700, cli: 42, pro: 26, apr: 18, caixa: 10500 } };
+        dados = { ...cenarios[modo], turno: 0 };
+        document.getElementById('setup').style.display = 'none';
+        document.getElementById('main-ui').style.display = 'flex';
+        document.getElementById('side-ui').style.display = 'flex';
+        inicializarGrafico();
+        gerarInteligencia();
+        registrarEAtualizar();
+    }
+
+    function inicializarGrafico() {
+        const ctx = document.getElementById('liveChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [anoInicial], datasets: [
+                { label: 'Faturamento (M)', data: [], borderColor: '#4ade80', yAxisID: 'y' },
+                { label: 'Mkt Share (%)', data: [], borderColor: '#60a5fa', yAxisID: 'y1' },
+                { label: 'Margem (%)', data: [], borderColor: '#fbbf24', yAxisID: 'y1' },
+                { label: 'eNPS', data: [], borderColor: '#a78bfa', yAxisID: 'y1' }
+            ]},
+            options: { responsive: true, maintainAspectRatio: false, scales: { 
+                y: { type: 'linear', position: 'left', ticks: { color: '#8b949e' } },
+                y1: { type: 'linear', position: 'right', min: -50, max: 100, ticks: { color: '#8b949e' } }
+            }, plugins: { legend: { labels: { color: '#e6edf3', boxWidth: 10 } } } }
+        });
+    }
+
+    function registrarEAtualizar() {
+        historico.fin.push(dados.fin); historico.cli.push(dados.cli);
+        historico.pro.push(dados.pro); historico.apr.push(dados.apr);
+        chart.data.labels = historico.fin.map((_, i) => anoInicial + i);
+        chart.data.datasets[0].data = historico.fin; chart.data.datasets[1].data = historico.cli;
+        chart.data.datasets[2].data = historico.pro; chart.data.datasets[3].data = historico.apr;
+        chart.update();
+        document.getElementById('v-fin').innerText = `R$ ${Math.floor(dados.fin).toLocaleString()}M`;
+        document.getElementById('v-cli').innerText = `${dados.cli.toFixed(1)}%`;
+        document.getElementById('v-pro').innerText = `${dados.pro.toFixed(1)}%`;
+        document.getElementById('v-apr').innerText = Math.floor(dados.apr);
+        document.getElementById('v-caixa').innerText = `R$ ${Math.floor(dados.caixa).toLocaleString()}M`;
+        document.getElementById('ano-badge').innerText = anoInicial + dados.turno;
+    }
+
+    function gerarInteligencia() {
+        document.getElementById('txt-consumidor').innerText = reportConsumidor[Math.floor(Math.random() * reportConsumidor.length)];
+        document.getElementById('txt-concorrente').innerText = reportConcorrente[Math.floor(Math.random() * reportConcorrente.length)];
+    }
+
+    function decisao(tipo) {
+        if (dados.turno >= 10) return;
+        let feed = "";
+        if (tipo === 'talento') { dados.apr += 25; dados.pro += 3; dados.caixa -= 500; feed = "Investimento em Capital Humano concluído."; }
+        else if (tipo === 'mercado') { dados.cli += 10; dados.fin *= 1.35; dados.apr -= 18; dados.caixa -= 800; feed = "Expansão agressiva concluída."; }
+        else if (tipo === 'operacao') { dados.pro += 12; dados.apr -= 12; dados.caixa -= 400; feed = "Otimização de processos concluída."; }
+
+        if (dados.apr < 0) { dados.pro -= 8; feed += " [eNPS negativo sabotando margem!]"; }
+        dados.caixa += (dados.fin * (dados.pro / 100) * 8.5); 
+        dados.fin += (dados.cli * 4);
+        dados.turno++;
+        document.getElementById('narrativa-feedback').innerText = feed;
+
+        if (dados.pro < -20) anosMargemNegativa++; else anosMargemNegativa = 0;
+        if (dados.caixa <= 0) finalizar("FALÊNCIA POR INSOLVÊNCIA", 0);
+        else if (anosMargemNegativa >= 2) finalizar("FALÊNCIA POR INVIABILIDADE", 0);
+        else if (dados.turno >= 10) {
+            let scoreFinal = Math.floor((dados.fin * 0.3) + (dados.cli * 20) + (dados.pro * 10) + (dados.apr * 5) + (dados.caixa / 100));
+            finalizar("DÉCADA CONCLUÍDA", scoreFinal);
+        } else { gerarInteligencia(); registrarEAtualizar(); }
+    }
+
+    function finalizar(titulo, score) {
+        document.getElementById('main-ui').style.filter = "blur(10px)";
+        document.getElementById('side-ui').style.filter = "blur(10px)";
+        const fs = document.getElementById('final-screen');
+        fs.style.display = "flex";
+        document.getElementById('final-msg').innerText = titulo;
+        document.getElementById('final-score').innerText = score > 0 ? `SCORE FINAL: ${score}` : "SCORE: 0 (Falência)";
+        document.getElementById('final-sub').innerText = score > 0 ? "Parabéns por completar o ciclo decenal!" : "A empresa não resistiu às pressões de mercado.";
+        
+        // Gerar Ranking Visual
+        const body = document.getElementById('ranking-body');
+        const rows = [
+            { pos: "1º", nome: "Lenda Estratégica", score: 4500 },
+            { pos: "2º", nome: "CEO Visionário", score: 3800 },
+            { pos: "3º", nome: "Gestor Sênior", score: 3000 },
+            { pos: "4º", nome: "Analista", score: 2200 }
+        ];
+        
+        let userPos = "Fora do Ranking";
+        if (score >= 4500) userPos = "1º"; else if (score >= 3800) userPos = "2º"; else if (score >= 3000) userPos = "3º"; else if (score >= 2200) userPos = "4º"; else userPos = "Estagiário";
+
+        let rankingHTML = "";
+        rows.forEach(r => {
+            let highlight = (userPos === r.pos) ? "highlight-row" : "";
+            rankingHTML += `<tr class="${highlight}"><td>${r.pos}</td><td>${r.nome}</td><td>${r.score}</td></tr>`;
+        });
+        if (score < 2200) rankingHTML += `<tr class="highlight-row"><td>-</td><td>VOCÊ (${userPos})</td><td>${score}</td></tr>`;
+        body.innerHTML = rankingHTML;
+    }
+</script>
+</body>
+</html>
